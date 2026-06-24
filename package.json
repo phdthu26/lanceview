@@ -1,0 +1,50 @@
+{
+  "name": "@phdthu26/lanceview",
+  "version": "1.0.0",
+  "description": "Interactive REPL shell for exploring LanceDB databases",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "lanceview": "dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "prepare": "npm run build",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phdthu26/lanceview.git"
+  },
+  "keywords": [
+    "lancedb",
+    "repl",
+    "cli",
+    "database",
+    "vector-database",
+    "apache-arrow"
+  ],
+  "author": "Your Name <phdthu26@gmail.com>",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/phdthu26/lanceview/issues"
+  },
+  "homepage": "https://github.com/phdthu26/lanceview#readme",
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@lancedb/lancedb": "^0.27.2",
+    "apache-arrow": "^15.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
