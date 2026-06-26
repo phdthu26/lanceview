@@ -9,6 +9,7 @@ import {
   printTableList,
   printRows,
   printRowVertical,
+  printRowsVertical,
 } from './format';
 
 const BANNER = `
@@ -39,8 +40,46 @@ ${ansi.bold('Querying the active table')}
   Shorthand (WHERE-clause only):
     type = 'email'
     type = 'email' LIMIT 5
-    type = 'email' | id, title, author
-    type = 'email' | id, title LIMIT 5
+    type = 'email' AND score > 0.8
+    type = 'email' AND summary IS NOT NULL
+    type = 'email' AND summary IS NOT NULL | id, summary
+    type = 'email' AND summary IS NOT NULL | id, summary LIMIT 5
+
+  Note: multiple conditions must be joined with AND / OR explicitly.
+        | selects columns — it is NOT a logical OR.
+
+${ansi.bold('Supported filter operators')}
+  Equality / inequality:
+    type = 'email'              equal
+    type != 'email'             not equal
+    type <> 'email'             not equal (SQL standard)
+
+  Numeric comparisons:
+    score >= 0.9
+    score <= 0.5
+    score > 0.8
+    score < 0.3
+
+  NULL checks:
+    author IS NULL
+    author IS NOT NULL
+
+  Logic / other:
+    type = 'email' AND score > 0.8
+    type = 'email' OR type = 'sms'
+    score BETWEEN 0.5 AND 0.9
+    type IN ('email', 'sms')
+    title LIKE '%invoice%'
+
+  Note: in shorthand mode, | is the column selector, not logical OR.
+        Use AND / OR to combine conditions; use SELECT for complex queries.
+
+${ansi.bold('Vertical output (\\G)')}
+  Append \\G to any query for MySQL-style vertical output — one field per
+  line, full values, all columns including vectors:
+    type = 'email' AND summary IS NOT NULL LIMIT 3\\G
+    SELECT id, summary WHERE type = 'email' LIMIT 5\\G
+    type = 'email' | id, summary\\G
 
 ${ansi.bold('Tips')}
   • Vector columns are hidden in .head — use .schema to see all columns
@@ -345,20 +384,30 @@ export class LanceShell {
   private async runFilter(input: string): Promise<void> {
     this.assertTableActive();
 
+    // Detect trailing \G (vertical output, MySQL-style)
+    const verticalMatch = input.match(/\\G\s*$/);
+    const vertical = Boolean(verticalMatch);
+    const normalized = vertical ? input.slice(0, verticalMatch!.index).trimEnd() : input;
+
     // Full SQL SELECT: SELECT col1, col2 WHERE filter LIMIT n
-    const sel = this.parseSelect(input);
+    const sel = this.parseSelect(normalized);
     if (sel) {
       const query = this.activeTable!.query().limit(sel.limit);
       if (sel.filter) query.where(sel.filter);
       const rows = await query.toArray();
-      printRows(rows, this.activeSchema!, sel.cols.length ? sel.cols : this.selectedCols);
+      const cols = sel.cols.length ? sel.cols : this.selectedCols;
+      if (vertical) {
+        printRowsVertical(rows, this.activeSchema!, cols.length ? cols : undefined);
+      } else {
+        printRows(rows, this.activeSchema!, cols);
+      }
       return;
     }
 
     // Parse optional trailing "limit N"
-    const limitMatch = input.match(/\blimit\s+(\d+)\s*$/i);
+    const limitMatch = normalized.match(/\blimit\s+(\d+)\s*$/i);
     const limit = limitMatch ? parseInt(limitMatch[1]) : this.defaultLimit;
-    let rest = limitMatch ? input.slice(0, limitMatch.index).trimEnd() : input;
+    let rest = limitMatch ? normalized.slice(0, limitMatch.index).trimEnd() : normalized;
 
     // Parse optional inline column selection: "... | col1, col2"
     const pipeIdx = rest.indexOf('|');
@@ -371,7 +420,11 @@ export class LanceShell {
     const query = this.activeTable!.query().limit(limit);
     if (filter) query.where(filter);
     const rows = await query.toArray();
-    printRows(rows, this.activeSchema!, cols);
+    if (vertical) {
+      printRowsVertical(rows, this.activeSchema!, cols.length ? cols : undefined);
+    } else {
+      printRows(rows, this.activeSchema!, cols);
+    }
   }
 
   // ─── Helpers ───────────────────────────────────────────────────────────────

@@ -138,7 +138,7 @@ export function printRows(
   console.log(ansi.dim(`  ${notes.join('  ·  ')}\n`));
 }
 
-// ─── Single row vertical view ────────────────────────────────────────────────
+// ─── Single row vertical view (.show) ────────────────────────────────────────
 export function printRowVertical(row: Record<string, unknown>, schema: Schema): void {
   console.log();
   const nameWidth = Math.max(...schema.fields.map((f) => f.name.length), 8);
@@ -160,6 +160,48 @@ export function printRowVertical(row: Record<string, unknown>, schema: Schema): 
     console.log(`  ${f.name.padEnd(nameWidth)}  ${val}`);
   }
   console.log();
+}
+
+// ─── Multi-row vertical view (\G) ────────────────────────────────────────────
+export function printRowsVertical(
+  data: Record<string, unknown>[],
+  schema: Schema,
+  selectedCols?: string[]
+): void {
+  if (data.length === 0) {
+    console.log(ansi.dim('  (no rows)'));
+    return;
+  }
+
+  const fields = selectedCols && selectedCols.length > 0
+    ? schema.fields.filter((f) => selectedCols.includes(f.name))
+    : schema.fields;
+
+  const nameWidth = Math.max(...fields.map((f) => f.name.length), 8);
+
+  for (let i = 0; i < data.length; i++) {
+    const sep = `*************************** ${i + 1}. row ***************************`;
+    console.log(ansi.dim(sep));
+    const row = data[i];
+    for (const f of fields) {
+      const fc = classifyField(f);
+      let val: string;
+      if (fc === 'vector') {
+        const raw = row[f.name];
+        if (raw == null) {
+          val = 'NULL';
+        } else {
+          const arr = safeToNumberArray(raw);
+          const preview = arr.slice(0, 8).map((n) => n.toFixed(4)).join(', ');
+          val = `[${preview}${arr.length > 8 ? ', ...' : ''}] (${arr.length}d)`;
+        }
+      } else {
+        val = cellValue(row[f.name], fc, 10000);
+      }
+      console.log(`${f.name.padEnd(nameWidth)}: ${val}`);
+    }
+  }
+  console.log(ansi.dim(`  ${data.length} row${data.length !== 1 ? 's' : ''}\n`));
 }
 
 function safeToNumberArray(v: unknown): number[] {

@@ -1,6 +1,6 @@
 {
   "name": "@phdthu26/lanceview",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Interactive REPL shell for exploring LanceDB databases",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
